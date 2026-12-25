@@ -8,6 +8,8 @@ import io.github.inbox.contract.OrderCreatedEvent;
 import io.github.inbox.contract.OrderLine;
 import io.github.inbox.orderdebezium.api.OrderResponse;
 import io.github.inbox.orderdebezium.order.OrderOutbox;
+import io.github.inbox.orderdebezium.web.Problem;
+import io.github.inbox.orderdebezium.web.ProblemTypes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -181,11 +183,18 @@ class OrderOutboxIntegrationTest {
         // given
         String invalid = REQUEST.replace("\"quantity\":2", "\"quantity\":0");
 
-        // when / then
-        mvc.perform(post(ORDERS).contentType(MediaType.APPLICATION_JSON).content(invalid))
+        // when
+        MvcResult result = mvc.perform(post(ORDERS).contentType(MediaType.APPLICATION_JSON).content(invalid))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("lines[0].quantity"))
-                .andExpect(jsonPath("$.path").value(ORDERS));
+                .andReturn();
+
+        // then
+        Problem problem = mapper.readValue(result.getResponse().getContentAsByteArray(), Problem.class);
+        assertThat(problem.type()).isEqualTo(ProblemTypes.VALIDATION_FAILED);
+        assertThat(problem.status()).isEqualTo(400);
+        assertThat(problem.path()).isEqualTo(ORDERS);
+        assertThat(problem.errors()).containsExactly(
+                new Problem.ProblemFieldError("lines[0].quantity", "quantity must be positive"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM orders", Long.class)).isZero();
         assertThat(countEvents()).isZero();
     }

@@ -30,6 +30,12 @@ class OrderTotalValidatorUnitTest {
     }
 
     @Test
+    @DisplayName("UT isValid() when the request is null should leave the check to the required constraint")
+    void isValid_whenRequestIsNull_shouldNotReportTotal() {
+        assertThat(new OrderTotalValidator().isValid(null, null)).isTrue();
+    }
+
+    @Test
     @DisplayName("UT isValid() when the lines add up to exactly the largest storable total should accept the order")
     void isValid_whenTotalIsExactlyTheLargest_shouldAccept() {
         // when
